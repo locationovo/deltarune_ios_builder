@@ -28,15 +28,11 @@ jobs:
         uses: actions/checkout@v4
         with:
           path: caller
-      - name: Checkout template
-        uses: actions/checkout@v4
-        with:
-          repository: locationovo/deltarune_ios_builder
-          path: template
-          lfs: true
-      - name: Git LFS Pull
+      - name: Manual Clone Template with LFS
         run: |
+          git clone https://github.com/locationovo/deltarune_ios_builder.git template
           cd template
+          git lfs install
           git lfs pull
       - name: Download UTMT CLI
         run: |

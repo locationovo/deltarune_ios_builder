@@ -103,17 +103,17 @@ jobs:
           
           TARGET=$(xcodebuild -list -project "$PROJ" -json | python3 -c 'import sys,json; t=json.load(sys.stdin)["project"]["targets"]; print([x for x in t if "Tests" not in x][0])')
           echo "使用 Target: $TARGET"
-          xcodebuild -project "$PROJ" -target "$TARGET" -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO build
+          xcodebuild -project "$PROJ" -target "$TARGET" -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO SYMROOT="$(pwd)/build" build
       - name: Upload IPA
         if: success()
         run: |
-          cd template
-          APP=$(find build -name "*.app" -path "*Release-iphoneos*" | head -1)
+          cd template/ios
+          APP=$(find build -name "*.app" | head -1)
           mkdir -p Payload
           cp -R "$APP" Payload/
           zip -r "${{ inputs.game-name }}.ipa" Payload/
-          cd ../caller
+          cd ../../caller
           gh release view "${{ inputs.release-tag }}" >/dev/null 2>&1 || gh release create "${{ inputs.release-tag }}"
-          gh release upload "${{ inputs.release-tag }}" "../template/${{ inputs.game-name }}.ipa" --clobber
+          gh release upload "${{ inputs.release-tag }}" "${{ inputs.game-name }}.ipa" --clobber
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

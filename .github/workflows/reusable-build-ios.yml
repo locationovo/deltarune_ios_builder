@@ -43,6 +43,8 @@ jobs:
           else
             echo "libyoyo_interpreted.a not found!"
           fi
+      - name: Set Xcode Version
+        run: sudo xcode-select -s /Applications/Xcode_15.4.app
       - name: Download UTMT CLI
         run: |
           curl -L -o utmt.zip "https://github.com/Genouka/UndertaleModTool/releases/download/0.9.2.0-qiu.7/UTMT_CLI_0.9.2.0-qiu.7-macOS.zip"
@@ -95,7 +97,6 @@ jobs:
           
           PROJ=$(find . -name "*.xcodeproj" | head -1)
           sed -i '' "s/PRODUCT_BUNDLE_IDENTIFIER = [^;]*/PRODUCT_BUNDLE_IDENTIFIER = ${{ inputs.bundle-id }}/" "$PROJ/project.pbxproj" || true
-          sed -i '' "s/PRODUCT_NAME = [^;]*/PRODUCT_NAME = ${{ inputs.game-name }}/" "$PROJ/project.pbxproj" || true
           
           find . -name "Info.plist" | while read plist; do
             /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName ${{ inputs.game-name }}" "$plist" 2>/dev/null || true
@@ -103,6 +104,7 @@ jobs:
           
           TARGET=$(xcodebuild -list -project "$PROJ" -json | python3 -c 'import sys,json; t=json.load(sys.stdin)["project"]["targets"]; print([x for x in t if "Tests" not in x][0])')
           echo "使用 Target: $TARGET"
+          
           xcodebuild -project "$PROJ" -target "$TARGET" -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO SYMROOT="$(pwd)/build" build
       - name: Upload IPA
         if: success()

@@ -101,8 +101,9 @@ jobs:
             /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName ${{ inputs.game-name }}" "$plist" 2>/dev/null || true
           done
           
-          SCHEME=$(xcodebuild -list -project "$PROJ" -json | python3 -c 'import sys,json; print(json.load(sys.stdin)["project"]["schemes"][0])')
-          xcodebuild -project "$PROJ" -scheme "$SCHEME" -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO build
+          TARGET=$(xcodebuild -list -project "$PROJ" -json | python3 -c 'import sys,json; t=json.load(sys.stdin)["project"]["targets"]; print([x for x in t if "Tests" not in x][0])')
+          echo "使用 Target: $TARGET"
+          xcodebuild -project "$PROJ" -target "$TARGET" -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO build
       - name: Upload IPA
         if: success()
         run: |

@@ -81,17 +81,17 @@ jobs:
       - name: Build Xcode project
         run: |
           cd template/ios
+          mkdir -p Resources
           GAME=$(find ../resources -maxdepth 1 \( -name "game.ios" -o -name "game.droid" \) | head -1)
           
           if [ -z "$GAME" ]; then echo "Game data not found!"; exit 1; fi
-          cp "$GAME" Resources/game.ios
-          rm -f Resources/game.droid
           
           if [ -d ../resources ]; then
-            cp -R ../resources/* Resources/
-            rm -f Resources/game.droid Resources/game.ios
-            cp "$GAME" Resources/game.ios
+            cp -R ../resources/* Resources/ || true
           fi
+          
+          rm -f Resources/game.droid Resources/game.ios
+          cp "$GAME" Resources/game.ios
           
           PROJ=$(find . -name "*.xcodeproj" | head -1)
           sed -i '' "s/PRODUCT_BUNDLE_IDENTIFIER = [^;]*/PRODUCT_BUNDLE_IDENTIFIER = ${{ inputs.bundle-id }}/" "$PROJ/project.pbxproj" || true

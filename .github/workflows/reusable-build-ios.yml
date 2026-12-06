@@ -34,6 +34,10 @@ jobs:
           repository: locationovo/deltarune_ios_builder
           path: template
           lfs: true
+      - name: Git LFS Pull
+        run: |
+          cd template
+          git lfs pull
       - name: Download UTMT CLI
         run: |
           curl -L -o utmt.zip "https://github.com/Genouka/UndertaleModTool/releases/download/0.9.2.0-qiu.7/UTMT_CLI_0.9.2.0-qiu.7-macOS.zip"

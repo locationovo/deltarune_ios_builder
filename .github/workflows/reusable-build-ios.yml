@@ -41,6 +41,14 @@ jobs:
           chmod +x utmt/UndertaleModCli
       - name: Setup workspace
         run: |
+          find template/ios -type f \( -name "*.a" -o -name "*.o" -o -name "*.so" -o -name "*.xcframework" \) | while read f; do
+            SIZE=$(stat -f%z "$f" 2>/dev/null || stat -c%s "$f")
+            if [ "$SIZE" -lt 1000 ]; then
+              echo "修复 LFS 指针: $f"
+              REPO_PATH=${f#template/}
+              curl -L -sS -o "$f" "https://raw.githubusercontent.com/Genouka/deltarune_ios_builder/master/$REPO_PATH" || true
+            fi
+          done
           if [ -d "caller/ios" ]; then
             rm -rf template/ios
             cp -R caller/ios template/ios

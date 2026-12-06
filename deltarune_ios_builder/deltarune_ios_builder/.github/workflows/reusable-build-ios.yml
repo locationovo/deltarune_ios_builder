@@ -1,0 +1,112 @@
+name: Reusable iOS Builder
+on:
+  workflow_call:
+    inputs:
+      game-name:
+        required: true
+        type: string
+      release-tag:
+        required: true
+        type: string
+      bundle-id:
+        required: true
+        type: string
+      patch-scripts:
+        required: false
+        type: string
+        default: ""
+    secrets:
+      GM_ACCESS_KEY:
+        required: false
+jobs:
+  build:
+    runs-on: macos-15
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout caller
+        uses: actions/checkout@v4
+        with:
+          path: caller
+
+      - name: Checkout template with LFS
+        uses: actions/checkout@v4
+        with:
+          repository: locationovo/deltarune_ios_builder
+          path: template
+          lfs: true
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download UTMT CLI
+        run: |
+          curl -L -o utmt.zip "https://github.com/Genouka/UndertaleModTool/releases/download/0.9.2.0-qiu.7/UTMT_CLI_0.9.2.0-qiu.7-macOS.zip"
+          unzip -o utmt.zip -d utmt
+          chmod +x utmt/UndertaleModCli
+
+      - name: Setup workspace
+        run: |
+          if [ -d "caller/ios" ]; then
+            rm -rf template/ios
+            cp -R caller/ios template/ios
+          fi
+          mkdir -p template/patch
+          cp utmt/Scripts/Resource\\ Importers/NewTextureRepacker.csx template/patch/ || true
+          if [ -d "caller/patch" ]; then
+            cp -R caller/patch/* template/patch/ 2>/dev/null || true
+          fi
+          mkdir -p template/game-data
+          cd caller
+          gh release download "${{ inputs.release-tag }}" --pattern "assets.zip" --dir ../template/game-data || true
+          if [ -f ../template/game-data/assets.zip ]; then
+            unzip -o ../template/game-data/assets.zip -d ../template/resources/
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Patch game data
+        if: inputs.patch-scripts != ''
+        run: |
+          cd template
+          GAME=$(find resources -maxdepth 1 -name "game.ios" -o -name "game.droid" | head -1)
+          if [ -z "$GAME" ]; then echo "Game data not found!"; exit 1; fi
+          for s in $(echo "${{ inputs.patch-scripts }}" | tr ',' ' '); do
+            ../utmt/UndertaleModCli --script "$s" --input "$GAME" --output "$GAME" || true
+          done
+
+      - name: Build Xcode project
+        run: |
+          cd template
+          cp -R ios build
+          GAME=$(find resources -maxdepth 1 -name "game.ios" -o -name "game.droid" | head -1)
+          if [ -z "$GAME" ]; then echo "Game data not found!"; ls -la resources; exit 1; fi
+          mkdir -p build/Resources
+          cp "$GAME" build/Resources/game.ios
+          cp "$GAME" build/game.ios || true
+          if [ -d resources ]; then
+            cp -R resources/* build/Resources/
+            rm -f build/Resources/game.droid
+          fi
+          cd build
+          PROJ=$(find . -name "*.xcodeproj" | head -1)
+          sed -i '' "s/PRODUCT_BUNDLE_IDENTIFIER = [^;]*/PRODUCT_BUNDLE_IDENTIFIER = ${{ inputs.bundle-id }}/" "$PROJ/project.pbxproj" || true
+          
+          SCHEME=$(xcodebuild -list -project "$PROJ" -json | python3 -c 'import sys,json; print(json.load(sys.stdin)["project"]["schemes"][0])')
+          
+          find . -name "Info.plist" | while read plist; do
+            /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName ${{ inputs.game-name }}" "$plist" 2>/dev/null || true
+          done
+          
+          xcodebuild -project "$PROJ" -scheme "$SCHEME" -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO build
+
+      - name: Upload IPA
+        run: |
+          cd template
+          APP=$(find build -name "*.app" -path "*Release-iphoneos*" | head -1)
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -r "${{ inputs.game-name }}.ipa" Payload/
+          cd ../caller
+          gh release view "${{ inputs.release-tag }}" >/dev/null 2>&1 || gh release create "${{ inputs.release-tag }}"
+          gh release upload "${{ inputs.release-tag }}" "../template/${{ inputs.game-name }}.ipa" --clobber
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
